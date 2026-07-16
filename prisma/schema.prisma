@@ -1,0 +1,62 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id             String     @id @default(uuid())
+  email          String     @unique
+  name           String?
+  role           String     @default("EMPLOYEE")
+  status         String     @default("ACTIVE")
+  createdAt      DateTime   @default(now())
+  updatedAt      DateTime   @updatedAt
+  
+  requestedTasks Task[]     @relation("Requester")
+  assignedTasks  Task[]     @relation("Assignee")
+}
+
+model Task {
+  id             String     @id @default(uuid())
+  requesterId    String
+  assigneeId     String
+  description    String
+  status         String     @default("PENDING_AI_REVIEW") // PENDING, APPROVED, ACTIVE, REVOKED, COMPLETED
+  riskScore      Int?
+  createdAt      DateTime   @default(now())
+  updatedAt      DateTime   @updatedAt
+
+  requester      User       @relation("Requester", fields: [requesterId], references: [id])
+  assignee       User       @relation("Assignee", fields: [assigneeId], references: [id])
+  
+  policy         TaskPolicy?
+  auditLogs      AuditLog[]
+}
+
+model TaskPolicy {
+  id                String    @id @default(uuid())
+  taskId            String    @unique
+  recommendedPolicy Json
+  opaDecision       String?
+  expiresAt         DateTime?
+  createdAt         DateTime  @default(now())
+  
+  task              Task      @relation(fields: [taskId], references: [id])
+}
+
+model AuditLog {
+  id                String    @id @default(uuid())
+  taskId            String
+  queryExecuted     String
+  gatewayDecision   String    // ALLOW, BLOCK
+  timestamp         DateTime  @default(now())
+
+  task              Task      @relation(fields: [taskId], references: [id])
+}
